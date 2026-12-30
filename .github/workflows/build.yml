@@ -1,0 +1,70 @@
+name: Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: Build type
+        type: choice
+        options:
+          - release
+          - minsize
+          - debug
+        default: release
+      bleeding_edge:
+        description: Build dependencies from upstream branch tips instead of the pinned refs
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Dependency sources and the base image built from them
+      - uses: actions/cache@v6
+        id: cache
+        if: ${{ !inputs.bleeding_edge }}
+        with:
+          path: |
+            libs
+            res/liberation
+            res/MCAD
+            res/noto
+            .oci.wasm-base-*
+          key: deps-${{ inputs.env || 'release' }}-${{ hashFiles('Makefile', 'Dockerfile.base', 'emscripten-crossfile.meson', 'patches/**') }}
+
+      # The checkout makes Dockerfile.base look newer than the cached image
+      - name: Mark cached base image as up to date
+        if: ${{ steps.cache.outputs.cache-hit == 'true' }}
+        run: touch ".base-image-$BUILD_ENV.make"
+        env:
+          BUILD_ENV: ${{ inputs.env || 'release' }}
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build
+        run: make BUILDKIT=1 ENV="$BUILD_ENV" BLEEDING_EDGE="$BLEEDING_EDGE" build
+        env:
+          BUILD_ENV: ${{ inputs.env || 'release' }}
+          BLEEDING_EDGE: ${{ inputs.bleeding_edge && '1' || '0' }}
+
+      # Upload before testing: failing builds can still be inspected
+      - uses: actions/upload-artifact@v7
+        with:
+          name: openscad-wasm-${{ inputs.env || 'release' }}${{ inputs.bleeding_edge && '-bleeding-edge' || '' }}
+          path: build/
+          if-no-files-found: error
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Test
+        run: make test
