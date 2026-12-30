@@ -316,13 +316,13 @@ libs/boost:
 	sed -i -E 's/-fwasm-exceptions/-fexceptions/g' libs/boost/tools/build/src/tools/emscripten.jam
 
 libs/gmp:
-	$(WGET) -O gmp-6.3.0.tar.xz https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz
+	$(WGET) -O gmp-6.3.0.tar.xz https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
 	tar xf gmp-6.3.0.tar.xz -C libs
 	mv libs/gmp-6.3.0 $@
 	rm gmp-6.3.0.tar.xz
 
 libs/mpfr:
-	$(WGET) -O mpfr-4.2.1.tar.xz https://www.mpfr.org/mpfr-4.2.1/mpfr-4.2.1.tar.xz
+	$(WGET) -O mpfr-4.2.1.tar.xz https://ftp.gnu.org/gnu/mpfr/mpfr-4.2.1.tar.xz
 	tar xf mpfr-4.2.1.tar.xz -C libs
 	mv libs/mpfr-4.2.1 $@
 	rm mpfr-4.2.1.tar.xz
