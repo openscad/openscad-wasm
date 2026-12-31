@@ -232,7 +232,7 @@ RUN emconfigure ./autogen.sh \
         --enable-libxml2 \
         --prefix=/emsdk/upstream/emscripten/cache/sysroot \
         && \
-    emmake make && \
+    emmake make -j"$(nproc)" && \
     emmake make install
 
 
@@ -262,6 +262,10 @@ RUN emcmake cmake \
         -B ../build \
         -G Ninja \
         -DHB_HAVE_FREETYPE=ON \
+        -DHB_BUILD_SUBSET=OFF \
+        -DHB_BUILD_RASTER=OFF \
+        -DHB_BUILD_VECTOR=OFF \
+        -DHB_BUILD_GPU=OFF \
         && \
     cmake --build ../build --parallel && \
     cmake --install ../build
@@ -272,6 +276,8 @@ COPY eigen .
 RUN emcmake cmake \
         -B ../build \
         -G Ninja \
+        -DEIGEN_BUILD_BLAS=OFF \
+        -DEIGEN_BUILD_LAPACK=OFF \
         -DCMAKE_INSTALL_PREFIX=/emsdk/upstream/emscripten/cache/sysroot \
         && \
     cmake --build ../build --parallel && \
@@ -297,7 +303,7 @@ RUN emconfigure ./configure \
         --enable-cxx --prefix=/emsdk/upstream/emscripten/cache/sysroot \
         HOST_CC=gcc \
         && \
-    make && \
+    make -j"$(nproc)" && \
     make install
 
 
@@ -309,7 +315,7 @@ RUN emconfigure ./configure \
         --with-gmp=/emsdk/upstream/emscripten/cache/sysroot \
         --prefix=/emsdk/upstream/emscripten/cache/sysroot \
         && \
-    make && \
+    make -j"$(nproc)" && \
     make install
 
 
