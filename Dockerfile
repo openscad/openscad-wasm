@@ -1,6 +1,6 @@
 ARG DOCKER_TAG_BASE=openscad/wasm-base-release
 
-FROM ${DOCKER_TAG_BASE}
+FROM ${DOCKER_TAG_BASE} AS build
 
 ARG EMSCRIPTEN_FLAGS=""
 ARG CMAKE_BUILD_TYPE=Release
@@ -25,3 +25,11 @@ RUN emcmake cmake -B ../build . \
         -DSNAPSHOT=ON \
         -G Ninja && \
     cmake --build ../build --parallel
+
+# For DIST_ONLY=1
+FROM scratch AS dist
+COPY --from=build /home/build/openscad.js /openscad.wasm.js
+COPY --from=build /home/build/openscad.wasm* /
+
+# The full build image stays the default target
+FROM build

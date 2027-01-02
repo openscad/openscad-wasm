@@ -1,8 +1,12 @@
 ENV ::= release
 PTHREAD ::= 0
 BUILDKIT ::= 0
+# With BUILDKIT=1, write only the built files to build/
+DIST_ONLY ::= 0
 EMSCRIPTEN_FLAGS := -fexceptions
 DOCKER_EXTRA_ARGS :=
+# Fail quickly if a host is unreachable (by default, wget retries 20 times).
+WGET ?= wget --tries=3 --timeout=30
 
 ifeq ($(strip $(ENV)),debug)
 		CMAKE_BUILD_TYPE := Debug
@@ -26,6 +30,15 @@ ifeq ($(PTHREAD),1)
 # -sSHARED_MEMORY=1 -sPROXY_TO_PTHREAD=1 -sPTHREAD_POOL_SIZE=4
 else
     VARIANT =
+endif
+
+ifeq ($(DIST_ONLY),1)
+ifneq ($(BUILDKIT),1)
+    $(error DIST_ONLY=1 requires BUILDKIT=1)
+endif
+    OPENSCAD_OUTPUT := --target dist --output type=local,dest=build
+else
+    OPENSCAD_OUTPUT := --load
 endif
 
 DOCKER_TAG_BASE ?= openscad/wasm-base$(VARIANT)-$(ENV)
@@ -72,12 +85,16 @@ runtime/node_modules:
 
 build/openscad.wasm.js: .image$(VARIANT)-$(ENV).make
 	mkdir -p build
+ifeq ($(DIST_ONLY),1)
+	touch $@
+else
 	docker rm -f tmpcpy
 	docker run --name tmpcpy $(DOCKER_TAG_OPENSCAD)
 	docker cp tmpcpy:/home/build/openscad.js build/openscad.wasm.js
 	docker cp tmpcpy:/home/build/openscad.wasm build/
 	docker cp tmpcpy:/home/build/openscad.wasm.map build/ || true
 	docker rm tmpcpy
+endif
 
 #
 # Base image with emscripten and all the library dependencies
@@ -126,7 +143,7 @@ else
 		-f Dockerfile \
 		-t $(DOCKER_TAG_OPENSCAD) \
 		--pull=false \
-		--load \
+		$(OPENSCAD_OUTPUT) \
 		--build-context $(DOCKER_TAG_BASE)="oci-layout://$(PWD)/$(DOCKER_OCI_BASE)" \
 		--build-arg "CMAKE_BUILD_TYPE=$(CMAKE_BUILD_TYPE)" \
 		--build-arg "DOCKER_TAG_BASE=$(DOCKER_TAG_BASE)" \
@@ -307,27 +324,27 @@ libs/openscad:
 	$(call git-clone-recursive,$@,https://github.com/openscad/openscad.git,$(call dep-ref,OPENSCAD))
 
 libs/boost:
-	wget -O boost-1.87.0-b2-nodocs.tar.xz https://github.com/boostorg/boost/releases/download/boost-1.87.0/boost-1.87.0-b2-nodocs.tar.xz
+	$(WGET) -O boost-1.87.0-b2-nodocs.tar.xz https://github.com/boostorg/boost/releases/download/boost-1.87.0/boost-1.87.0-b2-nodocs.tar.xz
 	tar xf boost-1.87.0-b2-nodocs.tar.xz -C libs
 	mv libs/boost-1.87.0 $@
 	rm boost-1.87.0-b2-nodocs.tar.xz
 	sed -i -E 's/-fwasm-exceptions/-fexceptions/g' libs/boost/tools/build/src/tools/emscripten.jam
 
 libs/gmp:
-	wget -O gmp-6.3.0.tar.xz https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz
+	$(WGET) -O gmp-6.3.0.tar.xz https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
 	tar xf gmp-6.3.0.tar.xz -C libs
 	mv libs/gmp-6.3.0 $@
 	rm gmp-6.3.0.tar.xz
 
 libs/mpfr:
-	wget -O mpfr-4.2.1.tar.xz https://www.mpfr.org/mpfr-4.2.1/mpfr-4.2.1.tar.xz
+	$(WGET) -O mpfr-4.2.1.tar.xz https://ftp.gnu.org/gnu/mpfr/mpfr-4.2.1.tar.xz
 	tar xf mpfr-4.2.1.tar.xz -C libs
 	mv libs/mpfr-4.2.1 $@
 	rm mpfr-4.2.1.tar.xz
 
 libs/cmake.tar.gz:
 	mkdir -p libs
-	wget -O $@ ${CMAKE_TARBALL}
+	$(WGET) -O $@ ${CMAKE_TARBALL}
 
 res: \
 	res/noto \
@@ -339,8 +356,8 @@ res/liberation:
 
 res/noto:
 	mkdir -p res/noto
-	wget https://github.com/openmaptiles/fonts/raw/master/noto-sans/NotoSans-Regular.ttf -O res/noto/NotoSans-Regular.ttf
-	wget https://github.com/openmaptiles/fonts/raw/master/noto-sans/NotoNaskhArabic-Regular.ttf -O res/noto/NotoNaskhArabic-Regular.ttf
+	$(WGET) https://github.com/openmaptiles/fonts/raw/master/noto-sans/NotoSans-Regular.ttf -O res/noto/NotoSans-Regular.ttf
+	$(WGET) https://github.com/openmaptiles/fonts/raw/master/noto-sans/NotoNaskhArabic-Regular.ttf -O res/noto/NotoNaskhArabic-Regular.ttf
 
 res/MCAD:
 	$(call git-clone,$@,https://github.com/openscad/MCAD.git,$(call dep-ref,MCAD))
